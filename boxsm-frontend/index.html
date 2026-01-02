@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MANDUCA STUDIO PRO - ZEN EDITION</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@700&family=Lexend:wght@700&display=swap');
+
+        :root {
+            --bg-color: #000000;
+            --text-color: #22ff22;
+            --accent: #ef4444;
+            --ui-panel: #111111;
+            --font-main: 'Lexend', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-color);
+            color: #fff;
+            font-family: var(--font-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            transition: filter 0.3s ease;
+        }
+
+        /* Modo Fotofobia (Filtro de Luz Azul) */
+        body.photophobia-mode {
+            filter: sepia(0.6) brightness(0.9);
+        }
+
+        /* ÁREA DEL PROMPTER */
+        #prompter-viewport {
+            flex: 1;
+            position: relative;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            transition: all 0.5s ease;
+        }
+
+        /* BARRA DE PROGRESO SUPERIOR */
+        #progress-bar-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 6px;
+            background: #222; z-index: 1000;
+        }
+        #progress-bar {
+            width: 0%; height: 100%;
+            background: var(--accent);
+            transition: width 0.3s ease;
+        }
+
+        /* CRONÓMETRO FLOTANTE */
+        #timer-display {
+            position: absolute;
+            top: 20px; right: 20px;
+            font-family: monospace;
+            font-size: 24px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            color: #fff;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Máscara de Enfoque */
+        #focus-mask {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 4;
+            display: none;
+            pointer-events: none;
+            -webkit-mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 42%, transparent 58%, black 58%, black 100%);
+        }
+
+        #prompter-viewport::before,
+        #prompter-viewport::after {
+            content: "";
+            position: absolute;
+            left: 0; right: 0; height: 35vh;
+            z-index: 5;
+            pointer-events: none;
+            background: linear-gradient(to bottom, black 20%, transparent);
+        }
+        #prompter-viewport::after { bottom: 0; top: auto; background: linear-gradient(to top, black 20%, transparent); }
+
+        #scroll-container {
+            position: absolute;
+            width: 80%; 
+            top: 50%;
+            transition: transform 0.1s linear, width 0.3s ease;
+            z-index: 2;
+        }
+
+        #scroll-container.narrow-mode {
+            width: 40% !important;
+        }
+
+        .text-content {
+            font-size: 5rem;
+            font-weight: 700;
+            line-height: 1.6;
+            color: var(--text-color);
+            text-align: center;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            transition: transform 0.3s ease;
+        }
+
+        .mirror-mode { transform: scaleX(-1) !important; }
+        .font-dyslexic { font-family: 'Lexend', sans-serif !important; letter-spacing: 2px; }
+
+        /* LÍNEA DE GUÍA CENTRAL */
+        #focus-line-container {
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            height: 60px;
+            transform: translateY(-50%);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+        }
+        #focus-line {
+            width: 100%;
+            height: 4px;
+            background: rgba(239, 68, 68, 0.4);
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+        }
+        #focus-arrow {
+            position: absolute;
+            left: 20px;
+            color: var(--accent);
+            font-size: 50px;
+            filter: drop-shadow(0 0 10px var(--accent));
+        }
+
+        /* PANEL DE CONTROL */
+        #side-panel {
+            width: 400px;
+            background: var(--ui-panel);
+            border-left: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            z-index: 1100;
+            overflow-y: auto;
+            transition: all 0.5s ease;
+        }
+
+        /* Efecto Zen / Pantalla Completa (Interno) */
+        body.zen-mode #side-panel {
+            width: 0px;
+            padding: 0;
+            border: none;
+            overflow: hidden;
+            opacity: 0;
+        }
+
+        #side-panel.idle {
+            opacity: 0.15;
+            filter: grayscale(1) blur(1px);
+            pointer-events: none;
+        }
+
+        #side-panel:hover {
+            opacity: 1 !important;
+            filter: none !important;
+            pointer-events: auto !important;
+        }
+
+        h2 { font-size: 11px; color: var(--accent); letter-spacing: 2px; margin: 15px 0 10px; text-transform: uppercase; border-bottom: 1px solid #222; padding-bottom: 5px; }
+
+        textarea {
+            height: 120px; background: #000; border: 1px solid #333; border-radius: 8px;
+            color: #ccc; padding: 12px; font-size: 13px; resize: none; margin-bottom: 15px; outline: none;
+        }
+
+        .control-group { background: #1a1a1a; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+        .label-row { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 5px; color: #888; font-weight: bold; }
+
+        input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .toggle-btn {
+            background: #2a2a2a; color: #fff; border: 1px solid #333; padding: 10px;
+            border-radius: 8px; font-size: 10px; font-weight: bold; cursor: pointer; transition: 0.2s;
+            display: flex; align-items: center; justify-content: center; text-align: center;
+        }
+        .toggle-btn.active { background: var(--accent); border-color: #fff; }
+        .toggle-btn.special { background: #0066ff; }
+        .toggle-btn.special.active { background: #00ffaa; color: #000; }
+        .toggle-btn.yellow { background: #b8860b; color: #fff; }
+        .toggle-btn.yellow.active { background: #ffd700; color: #000; }
+
+        .color-dots { display: flex; gap: 8px; }
+        .dot { width: 20px; height: 20px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+        .dot.active { border-color: #fff; }
+
+        #play-btn { 
+            width: 100%; padding: 15px; border-radius: 10px; border: none; 
+            font-weight: 900; cursor: pointer; text-transform: uppercase;
+            background: var(--accent); color: white; margin-top: 10px;
+        }
+        #play-btn.playing { background: #fff; color: #000; }
+
+        .voice-status {
+            font-size: 10px; text-align: center; margin-top: 5px; color: #00ffaa;
+            display: none; animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+
+        .shortcuts-hint {
+            font-size: 13px; color: #ffffff; margin-top: 20px; text-align: center;
+            line-height: 1.5; background: rgba(255, 255, 255, 0.05);
+            padding: 10px; border-radius: 8px; border: 1px dashed #444;
+        }
+        .shortcuts-hint strong { color: var(--accent); }
+
+        /* Botón de salida para el modo ZEN */
+        #exit-zen {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(239, 68, 68, 0.8);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            z-index: 2000;
+            display: none;
+            font-weight: bold;
+        }
+        body.zen-mode #exit-zen { display: block; }
+    </style>
+</head>
+<body>
+
+    <div id="prompter-viewport">
+        <div id="progress-bar-container"><div id="progress-bar"></div></div>
+        
+        <div id="timer-display">
+            <span id="clock-time">00:00</span>
+            <span style="color: #666">|</span>
+            <span id="chrono-time" style="color: var(--accent)">00:00</span>
+        </div>
+
+        <div id="focus-mask"></div>
+        <div id="focus-line-container">
+            <div id="focus-arrow">▶</div>
+            <div id="focus-line"></div>
+        </div>
+
+        <button id="exit-zen">SALIR DE PANTALLA COMPLETA (Z)</button>
+
+        <div id="scroll-container">
+            <div id="display-text" class="text-content">Bienvenidos a Manduca Studio Pro.
+Esta versión es ultra-accesible.
+Usa la tecla 'M' para el Modo Espejo.
+Activa el Modo Zen para máxima concentración.
+VoiceTrack sigue tu ritmo al hablar.</div>
+        </div>
+    </div>
+
+    <div id="side-panel">
+        <h1 style="font-size: 14px; color: #fff; text-align: center; margin-bottom: 10px;">MANDUCA STUDIO PRO</h1>
+        <h2 style="margin-top:0">GUIÓN <span id="word-count" style="color:#666">0 WDS</span></h2>
+        <textarea id="script-input">Bienvenidos a Manduca Studio Pro.
+Esta versión es ultra-accesible.
+Usa la tecla 'M' para el Modo Espejo.
+Activa el Modo Zen para máxima concentración.
+VoiceTrack sigue tu ritmo al hablar.</textarea>
+
+        <h2>VOICETRACK (IA VOZ)</h2>
+        <button class="toggle-btn special" id="btn-voice" style="width:100%">ACTIVAR SEGUIMIENTO POR VOZ</button>
+        <div id="voice-indicator" class="voice-status">ESCUCHANDO TU VOZ...</div>
+
+        <h2>ACCESIBILIDAD Y FOCO</h2>
+        <div class="btn-grid">
+            <button class="toggle-btn" id="btn-focus">ENFOQUE (F)</button>
+            <button class="toggle-btn" id="btn-zen">MODO ZEN (Z)</button>
+            <button class="toggle-btn" id="btn-marker">LÍNEA GUÍA</button>
+            <button class="toggle-btn" id="btn-narrow">MODO LENTE (L)</button>
+            <button class="toggle-btn" id="btn-dyslexic">FUENTE DISLEXIA</button>
+            <button class="toggle-btn yellow" id="btn-photophobia">FILTRO AZUL</button>
+        </div>
+
+        <h2>LECTURA PROFESIONAL</h2>
+        <div class="control-group">
+            <div class="label-row"><span>VELOCIDAD MANUAL</span><span id="speed-val">2.0</span></div>
+            <input type="range" id="speed-slider" min="0" max="15" step="0.1" value="2">
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><span>TAMAÑO DE TEXTO</span></div>
+            <input type="range" id="size-slider" min="2" max="15" step="0.5" value="5">
+        </div>
+
+        <div class="btn-grid">
+            <button class="toggle-btn" id="btn-mirror" style="grid-column: span 2;">MODO ESPEJO (M)</button>
+            <button class="toggle-btn" id="btn-reset" style="grid-column: span 2;">REINICIAR TODO (R)</button>
+        </div>
+
+        <div class="control-group">
+            <div class="label-row"><span>COLOR DEL TEXTO</span></div>
+            <div class="color-dots">
+                <div class="dot active" data-color="#22ff22" style="background: #22ff22;"></div>
+                <div class="dot" data-color="#ffff00" style="background: #ffff00;"></div>
+                <div class="dot" data-color="#ffffff" style="background: #ffffff;"></div>
+                <div class="dot" data-color="#ff00ff" style="background: #ff00ff;"></div>
+                <div class="dot" data-color="#00ffff" style="background: #00ffff;"></div>
+            </div>
+        </div>
+
+        <button id="play-btn">REPRODUCIR (ESPACIO)</button>
+        
+        <div class="shortcuts-hint">
+            <strong>Atajos de teclado:</strong><br>
+            <strong>ESPACIO</strong>: Play/Pausa | <strong>Z</strong>: Modo Zen<br>
+            <strong>M</strong>: Espejo | <strong>F</strong>: Foco | <strong>L</strong>: Lente
+        </div>
+    </div>
+
+    <script>
+        const scrollContainer = document.getElementById('scroll-container');
+        const displayText = document.getElementById('display-text');
+        const scriptInput = document.getElementById('script-input');
+        const speedSlider = document.getElementById('speed-slider');
+        const sizeSlider = document.getElementById('size-slider');
+        const playBtn = document.getElementById('play-btn');
+        const btnVoice = document.getElementById('btn-voice');
+        const voiceIndicator = document.getElementById('voice-indicator');
+        const btnMirror = document.getElementById('btn-mirror');
+        const btnPhotophobia = document.getElementById('btn-photophobia');
+        const sidePanel = document.getElementById('side-panel');
+        const btnNarrow = document.getElementById('btn-narrow');
+        const btnZen = document.getElementById('btn-zen');
+        const btnExitZen = document.getElementById('exit-zen');
+        const progressBar = document.getElementById('progress-bar');
+        const chronoDisplay = document.getElementById('chrono-time');
+        const clockDisplay = document.getElementById('clock-time');
+        
+        // Estados
+        let isPlaying = false;
+        let scrollY = 0;
+        let speed = 2;
+        let isVoiceActive = false;
+        let isMirror = false;
+        let isPhotophobia = false;
+        let isNarrow = false;
+        let isZen = false;
+        let recognition;
+        let idleTimer;
+        
+        // Cronómetro
+        let startTime = 0;
+        let elapsedTime = 0;
+        let timerInterval;
+
+        // Reloj de pared
+        setInterval(() => {
+            const now = new Date();
+            clockDisplay.innerText = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+        }, 1000);
+
+        function resetIdleTimer() {
+            sidePanel.classList.remove('idle');
+            clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => {
+                if (isPlaying && !isZen) sidePanel.classList.add('idle');
+            }, 3000); 
+        }
+
+        window.addEventListener('mousemove', resetIdleTimer);
+        window.addEventListener('keydown', resetIdleTimer);
+
+        // Voz
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'es-ES';
+            recognition.onresult = (event) => {
+                if (isVoiceActive && isPlaying) { scrollY -= 0.8; updateScroll(); }
+            };
+        }
+
+        btnVoice.onclick = () => {
+            if (!recognition) return;
+            isVoiceActive = !isVoiceActive;
+            btnVoice.classList.toggle('active', isVoiceActive);
+            voiceIndicator.style.display = isVoiceActive ? 'block' : 'none';
+            try {
+                if (isVoiceActive) recognition.start(); else recognition.stop();
+            } catch(e) {}
+        };
+
+        // Handlers
+        document.getElementById('btn-focus').onclick = () => {
+            const mask = document.getElementById('focus-mask');
+            const isActive = mask.style.display === 'block';
+            mask.style.display = isActive ? 'none' : 'block';
+            document.getElementById('btn-focus').classList.toggle('active', !isActive);
+        };
+
+        document.getElementById('btn-marker').onclick = (e) => {
+            const marker = document.getElementById('focus-line-container');
+            const isActive = marker.style.display === 'none';
+            marker.style.display = isActive ? 'flex' : 'none';
+            e.target.classList.toggle('active', isActive);
+        };
+
+        function toggleZen() {
+            isZen = !isZen;
+            document.body.classList.toggle('zen-mode', isZen);
+            btnZen.classList.toggle('active', isZen);
+        }
+
+        btnZen.onclick = toggleZen;
+        btnExitZen.onclick = toggleZen;
+
+        document.getElementById('btn-dyslexic').onclick = (e) => {
+            displayText.classList.toggle('font-dyslexic');
+            e.target.classList.toggle('active');
+        };
+
+        btnPhotophobia.onclick = () => {
+            isPhotophobia = !isPhotophobia;
+            document.body.classList.toggle('photophobia-mode', isPhotophobia);
+            btnPhotophobia.classList.toggle('active', isPhotophobia);
+        };
+
+        function toggleNarrow() {
+            isNarrow = !isNarrow;
+            scrollContainer.classList.toggle('narrow-mode', isNarrow);
+            btnNarrow.classList.toggle('active', isNarrow);
+        }
+        btnNarrow.onclick = toggleNarrow;
+
+        // Lógica de texto y barras
+        scriptInput.addEventListener('input', () => {
+            displayText.innerText = scriptInput.value;
+            const words = scriptInput.value.trim().split(/\s+/).filter(w => w.length > 0).length;
+            document.getElementById('word-count').innerText = `${words} WDS`;
+            updateProgressBar();
+        });
+
+        speedSlider.addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+            document.getElementById('speed-val').innerText = speed.toFixed(1);
+        });
+
+        sizeSlider.addEventListener('input', (e) => {
+            displayText.style.fontSize = e.target.value + 'rem';
+        });
+
+        document.querySelectorAll('.dot').forEach(dot => {
+            dot.onclick = () => {
+                document.querySelector('.dot.active').classList.remove('active');
+                dot.classList.add('active');
+                displayText.style.color = dot.dataset.color;
+            };
+        });
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            playBtn.innerText = isPlaying ? "PAUSAR (ESPACIO)" : "REPRODUCIR (ESPACIO)";
+            playBtn.classList.toggle('playing', isPlaying);
+            
+            if (isPlaying) {
+                startTime = Date.now() - elapsedTime;
+                timerInterval = setInterval(updateChrono, 100);
+            } else {
+                clearInterval(timerInterval);
+                resetIdleTimer();
+            }
+        }
+
+        function updateChrono() {
+            elapsedTime = Date.now() - startTime;
+            const totalSeconds = Math.floor(elapsedTime / 1000);
+            const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+            chronoDisplay.innerText = `${minutes}:${seconds}`;
+        }
+
+        playBtn.onclick = togglePlay;
+
+        document.getElementById('btn-reset').onclick = () => {
+            scrollY = 0;
+            elapsedTime = 0;
+            chronoDisplay.innerText = "00:00";
+            updateScroll();
+            if(isPlaying) togglePlay();
+        };
+
+        function toggleMirror() {
+            isMirror = !isMirror;
+            displayText.classList.toggle('mirror-mode', isMirror);
+            btnMirror.classList.toggle('active', isMirror);
+        }
+
+        btnMirror.onclick = toggleMirror;
+
+        function updateProgressBar() {
+            const containerHeight = scrollContainer.offsetHeight || 1;
+            const viewportHeight = window.innerHeight;
+            let progress = (Math.abs(scrollY) / ((containerHeight / viewportHeight) * 100)) * 100;
+            progress = Math.min(100, Math.max(0, progress));
+            progressBar.style.width = progress + "%";
+        }
+
+        function animate() {
+            if (isPlaying && !isVoiceActive) {
+                scrollY -= (speed / 12);
+                updateScroll();
+                updateProgressBar();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function updateScroll() {
+            scrollContainer.style.transform = `translateY(${scrollY}vh)`;
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (document.activeElement === scriptInput) return;
+            if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+            if (e.code === 'ArrowUp') { speed = Math.min(15, speed + 0.5); speedSlider.value = speed; document.getElementById('speed-val').innerText = speed.toFixed(1); }
+            if (e.code === 'ArrowDown') { speed = Math.max(0, speed - 0.5); speedSlider.value = speed; document.getElementById('speed-val').innerText = speed.toFixed(1); }
+            const key = e.key.toLowerCase();
+            if (key === 'v') btnVoice.click();
+            if (key === 'm') toggleMirror();
+            if (key === 'z') toggleZen();
+            if (key === 'f') document.getElementById('btn-focus').click();
+            if (key === 'r') document.getElementById('btn-reset').click();
+            if (key === 'l') toggleNarrow();
+        });
+
+        // Inicialización
+        animate();
+        resetIdleTimer();
+        scriptInput.dispatchEvent(new Event('input'));
+    </script>
+</body>
+
+</html>
